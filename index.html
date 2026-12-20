@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><title>SkiTrack</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a84ff">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-maskable-512.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<meta name="claude:search" content="Gratis ski tracker til telefonen. Måler hastighed med GPS, tæller automatisk dine runs og tegner dit spor på et kort. Ligner Ski Tracker-appen, men uden abonnement. Har en demo-tilstand."> 
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f2f6fb;--cd:#fff;--tx:#0f1b2d;--mu:#6b7a90;--ac:#0a84ff;--bd:#dde6f0;--bad:#dc2626;--c1:#0a84ff;--c2:#f97316;--c3:#16a34a;--c4:#a855f7;--gr:#9aa7b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--cd:#141d2f;--tx:#eaf0fa;--mu:#8fa0b8;--bd:#24304a;--gr:#5b6a82;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1220;--cd:#141d2f;--tx:#eaf0fa;--mu:#8fa0b8;--bd:#24304a;--gr:#5b6a82;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+main{flex:1;overflow:auto;padding:14px}
+.tab{display:none}.tab.on{display:block}
+.big{text-align:center;padding:18px 0 8px}.big b{font-size:84px;line-height:1;font-variant-numeric:tabular-nums}.big span{display:block;color:var(--mu);margin-top:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:12px}
+.card small{color:var(--mu);display:block}.card b{font-size:24px;font-variant-numeric:tabular-nums}
+button{font:inherit;border:0;border-radius:14px;padding:14px;background:var(--ac);color:#fff;font-weight:600;width:100%}
+button.s{background:var(--cd);color:var(--tx);border:1px solid var(--bd);font-weight:500;padding:11px}
+button.stop{background:var(--bad)}
+.row{display:flex;gap:10px;margin-top:10px}
+nav{display:flex;border-top:1px solid var(--bd);background:var(--cd)}
+nav button{background:none;color:var(--mu);border-radius:0;font-weight:600;padding:14px 4px}
+nav button.on{color:var(--ac)}
+#map{width:100%;height:min(66vh,560px);border:1px solid var(--bd);border-radius:14px;z-index:0}
+.note{color:var(--mu);font-size:13px;margin:8px 2px}
+.run{display:flex;gap:12px;align-items:center}.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.run div:last-child{flex:1}.run small{color:var(--mu)}
+#st{text-align:center;color:var(--mu);font-size:14px;min-height:20px}
+.hi{cursor:pointer}.hi div:first-child{flex:1}.hi div:last-child{flex:none}h2{font-size:20px}
+.c{text-align:center}.hero b{font-size:52px;line-height:1.1}.card span{color:var(--mu);font-size:14px;margin-left:4px}.strip{display:flex;align-items:center;gap:12px;margin-bottom:10px}#cv2{width:100%;height:210px;display:block}
+</style></head><body>
+<main>
+<section class="tab on" id="t0">
+ <div class="card strip"><div id="ic" style="font-size:36px">🎿</div><div style="flex:1"><div id="st" style="font-weight:600">Klar</div><small id="rn">Runs: 0</small></div><b id="spd">0 km/t</b></div>
+ <div class="card c hero" style="margin-bottom:10px"><small>Topfart</small><b id="mx">0,00</b><span>km/t</span></div>
+ <div class="grid">
+  <div class="card c"><small>Seneste top fra historik</small><b id="lt">–</b><span>km/t</span></div>
+  <div class="card c"><small>Gns. fart (nedad)</small><b id="av">0,00</b><span>km/t</span></div>
+  <div class="card c"><small>Distance</small><b id="ds">0,00</b><span>km</span></div>
+  <div class="card c"><small>Højdemeter</small><b id="vt">0,00</b><span>m</span></div>
+ </div>
+ <div class="card"><b style="font-size:18px">Hastighedskurve</b><small><span style="color:#0a84ff;margin:0">●</span> Blå: denne tur &nbsp; <span style="color:#ef4444;margin:0">●</span> Rød: seneste tur fra historik</small><canvas id="cv2" style="margin-top:8px"></canvas></div>
+ <div class="card c" style="margin:10px 0"><small>Tid</small><b id="tm">00:00:00</b></div>
+ <div class="grid" style="margin-top:0">
+  <div class="card c"><small>Tid på pisten ⛷️</small><b id="td">00:00:00</b></div>
+  <div class="card c"><small>Tid i lift 🚠</small><b id="tl">00:00:00</b></div>
+ </div>
+ <button id="go">Start tracking</button>
+ <button class="s" id="ps" style="display:none;margin-top:10px">Pause</button>
+ <div class="row"><button class="s" id="rst">Nulstil</button></div>
+ <p class="note">Hold appen åben, mens du kører. Skærmen holdes tændt, hvis din telefon tillader det.</p>
+</section>
+<section class="tab" id="t1">
+ <div id="vb" class="card" style="display:none;margin-bottom:10px"></div>
+ <div id="map"></div>
+ <p class="note">Dit spor ligger oven på et rigtigt kort. Brug lag-knappen i hjørnet til at skifte kort eller slå pistekort til. Hver run har sin egen farve, og lifte er grå.</p>
+</section>
+<section class="tab" id="t2"><div id="list"></div></section>
+<section class="tab" id="t3"><div id="hist"></div></section>
+</main>
+<nav><button class="on" data-t="0">Live</button><button data-t="1">Kort</button><button data-t="2">Runs</button><button data-t="3">Historik</button></nav>
+<script>
+let VIEW=null,HID=null,HL=null;
+const $=s=>document.querySelector(s),COL=['--c1','--c2','--c3','--c4'];
+const S={on:false,pts:[],runs:[],cur:null,maxV:0,dist:0,vert:0,mode:'rest',sa:null,hist:[],still:0,tD:0,tU:0,tR:0,paused:0,gap:0,dD:0,sp:[],lsp:0,t0:0,wid:null,wl:null,sim:null};
+const rad=x=>x*Math.PI/180;
+function hav(a,b,c,d){const R=6371000,x=rad(c-a),y=rad(d-b),h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function fmt(ms){const s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+':'+String(m).padStart(2,'0')+(h?'':':'+String(s%60).padStart(2,'0'))}
+function save(){try{localStorage.setItem('skitrack',JSON.stringify({pts:S.pts,runs:S.runs,maxV:S.maxV,dist:S.dist,vert:S.vert,tD:S.tD,tU:S.tU,tR:S.tR,dD:S.dD,sp:S.sp,lsp:S.lsp}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('skitrack')||'null');if(d)Object.assign(S,d)}catch(e){}}
+function endRun(){const r=S.cur;S.cur=null;if(!r)return;const drop=r.a0-r.a1;
+ if(drop>=25&&r.d>=150){const n=S.runs.length+1;r.n=n;r.drop=Math.round(drop);r.avg=r.d/((r.t1-r.t0)/1000)*3.6;S.runs.push(r);S.vert+=drop;
+  for(let i=r.i0;i<=r.i1;i++)if(S.pts[i]&&S.pts[i].m=='down')S.pts[i].r=n}}
+function onPos(p){if(S.paused)return;const c=p.coords;if(c.accuracy>35)return;const t=p.timestamp,L=S.gap?null:S.pts[S.pts.length-1];
+ let dt=L?(t-L.t)/1000:0,d=L?hav(L.la,L.lo,c.latitude,c.longitude):0;if(L&&dt<=0)return;
+ let spd=c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:(L?d/dt*3.6:0);if(spd>140)return;
+ const alt=c.altitude!=null?c.altitude:(L?L.a:0);S.sa=S.sa==null?alt:S.sa+0.3*(alt-S.sa);
+ S.hist.push({t,a:S.sa});while(S.hist.length>2&&t-S.hist[1].t>=15000)S.hist.shift();
+ const h0=S.hist[0],hd=(t-h0.t)/1000,vr=hd>=4?(S.sa-h0.a)/hd:0;
+ const prev=S.mode;let m=prev;
+ if(vr<-0.5&&spd>4)m='down';else if(vr>0.5)m='up';
+ if(spd<2){S.still+=dt;if(S.still>20)m='rest'}else S.still=0;
+ if(d>0.5)S.dist+=d;if(m=='down'&&d>0.5)S.dD+=d;if(L){const k=dt*1000;if(m=='down')S.tD+=k;else if(m=='up')S.tU+=k;else S.tR+=k;const T=S.tD+S.tU+S.tR;if(!S.sp.length||T-S.lsp>=10000){S.sp.push([+(T/60000).toFixed(2),Math.round(spd)]);S.lsp=T}}
+ const i=S.pts.length;S.pts.push({la:c.latitude,lo:c.longitude,a:S.sa,s:spd,t,m,g:S.gap?1:0});S.gap=0;
+ if(m=='down'){if(prev!='down')S.cur={t0:t,a0:S.sa,d:0,max:0,i0:i};
+  if(S.cur){S.cur.d+=d>0.5?d:0;S.cur.max=Math.max(S.cur.max,spd);S.cur.a1=S.sa;S.cur.t1=t;S.cur.i1=i}if(spd>S.maxV)S.maxV=spd}
+ else if(prev=='down')endRun();
+ S.mode=m;ui(spd);if(i%4==0)draw(false);if(i%20==0)save()}
+const n2=v=>(v||0).toFixed(2).replace('.',','),hms=ms=>{const t=Math.floor((ms||0)/1000);return[Math.floor(t/3600),Math.floor(t%3600/60),t%60].map(v=>String(v).padStart(2,'0')).join(':')};
+function ui(spd){S.spd=spd||0;const live=S.cur&&S.cur.a1?S.cur.a0-S.cur.a1:0;
+ $('#mx').textContent=n2(S.maxV);$('#lt').textContent=HL?n2(HL.maxV):'–';
+ $('#av').textContent=n2(S.tD>0?S.dD/(S.tD/1000)*3.6:0);
+ $('#ds').textContent=n2(S.dist/1000);$('#vt').textContent=n2(S.vert+(live>0?live:0));
+ $('#tm').textContent=hms(S.tD+S.tU+S.tR);$('#td').textContent=hms(S.tD);$('#tl').textContent=hms(S.tU);
+ $('#spd').textContent=Math.round(spd||0)+' km/t';$('#rn').textContent='Runs: '+S.runs.length;
+ $('#st').textContent=!S.on?'Klar':S.paused?'På pause – tryk Fortsæt, når du skal videre':({down:'Du kører nedad',up:'I lift / op ad bakke',rest:'Står stille'})[S.mode]||'Søger GPS…';
+ $('#ic').textContent=!S.on?'🎿':S.paused?'⏸️':({down:'⛷️',up:'🚠',rest:'🧍'})[S.mode];curve()}
+function curve(){const cv=$('#cv2');if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;
+ const x=cv.getContext('2d');x.scale(r,r);const st=getComputedStyle(document.documentElement),mu=st.getPropertyValue('--mu'),bd=st.getPropertyValue('--bd');
+ const a=S.sp||[],b=(HL&&HL.sp)||[],L=46,R=8,T=8,B=36,mT=Math.max(5,a.length?a[a.length-1][0]:0,b.length?b[b.length-1][0]:0),
+ xm=Math.ceil(mT/5)*5,ym=Math.ceil(Math.max(30,...a.map(p=>p[1]),...b.map(p=>p[1]))/10)*10,PX=v=>L+v/xm*(w-L-R),PY=v=>h-B-v/ym*(h-B-T);
+ x.font='12px system-ui';x.fillStyle=mu;x.strokeStyle=bd;x.lineWidth=1;x.textAlign='right';
+ for(let i=0;i<=4;i++){const v=ym/4*i;x.beginPath();x.moveTo(L,PY(v));x.lineTo(w-R,PY(v));x.stroke();x.fillText(Math.round(v),L-6,PY(v)+4)}
+ const stp=xm<=15?5:xm<=60?10:30;x.textAlign='center';for(let m=0;m<=xm;m+=stp)x.fillText(m,PX(m),h-B+15);
+ x.fillText('t (minutter)',(L+w-R)/2,h-6);x.save();x.translate(11,(h-B+T)/2);x.rotate(-Math.PI/2);x.fillText('Hastighed (km/t)',0,0);x.restore();
+ const ln=(q,c)=>{if(q.length<2)return;x.strokeStyle=c;x.lineWidth=2;x.lineJoin='round';x.beginPath();q.forEach((p,i)=>i?x.lineTo(PX(p[0]),PY(p[1])):x.moveTo(PX(p[0]),PY(p[1])));x.stroke()};
+ ln(b,'#ef4444');ln(a,'#0a84ff')}
+
+async function start(real){VIEW=null;$('#vb').style.display='none';S.on=true;S.t0=Date.now();S.paused=0;$('#ps').style.display='';$('#ps').textContent='Pause';$('#go').textContent='Stop tracking';$('#go').className='stop';
+ if(real){if(!navigator.geolocation){$('#st').textContent='GPS er ikke tilgængelig her';stop();return}
+  watch();
+  try{S.wl=await navigator.wakeLock.request('screen')}catch(e){}}
+ $('#st').textContent='Søger GPS…'}
+function stop(){S.on=false;if(S.wid!=null)navigator.geolocation.clearWatch(S.wid);S.wid=null;clearInterval(S.sim);S.sim=null;
+ try{S.wl&&S.wl.release()}catch(e){}endRun();const ok=archive();$('#ps').style.display='none';$('#go').textContent='Start tracking';$('#go').className='';reset();hist();ui(0);$('#st').textContent=ok?'Session gemt i Historik ✓':'Intet at gemme'}
+function reset(){Object.assign(S,{pts:[],runs:[],cur:null,maxV:0,dist:0,vert:0,mode:'rest',sa:null,hist:[],still:0,tD:0,tU:0,tR:0,paused:0,gap:0,dD:0,sp:[],lsp:0});save();ui(0);draw();lst()}
+function demo(){reset();start(false);S.demo=1;let k=0,t=Date.now(),cyc=200;
+ S.sim=setInterval(()=>{k++;t+=2000;const j=k%cyc,dn=j<120,p=dn?j/120:1-(j-120)/80;
+  onPos({timestamp:t,coords:{latitude:47.2+p*0.016,longitude:13.7+0.004*Math.sin(p*7)+p*0.006,altitude:2300-300*p,accuracy:5,speed:null}});
+  if(k>=cyc*3+121)stop()},30)}
+let map,grp;
+function draw(fit=true){if(!$('#t1').classList.contains('on')||!window.L)return;
+ if(!map){map=L.map('map',{zoomControl:true}).setView([47.2,13.7],13);
+  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map),
+  topo=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'}),
+  pist=L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSnowMap'});
+  L.control.layers({'Kort':osm,'Terræn':topo},{'Skipister':pist}).addTo(map);grp=L.layerGroup().addTo(map);
+  map.locate&&0}
+ map.invalidateSize();grp.clearLayers();const P=(VIEW||S).pts,st=getComputedStyle(document.documentElement);if(P.length<2)return;
+ let seg=[P[0]];const col=q=>q.r?st.getPropertyValue(COL[(q.r-1)%4]).trim():st.getPropertyValue('--gr').trim();
+ for(let i=1;i<P.length;i++){const q=P[i];if(q.g)continue;L.polyline([[P[i-1].la,P[i-1].lo],[q.la,q.lo]],{color:col(q),weight:5,opacity:q.r?1:.7}).addTo(grp)}
+ L.circleMarker([P[0].la,P[0].lo],{radius:7,color:'#fff',fillColor:'#16a34a',fillOpacity:1,weight:2}).addTo(grp);
+ const e=P[P.length-1];L.circleMarker([e.la,e.lo],{radius:7,color:'#fff',fillColor:'#dc2626',fillOpacity:1,weight:2}).addTo(grp);
+ if(fit)map.fitBounds(P.map(q=>[q.la,q.lo]),{padding:[30,30],maxZoom:17})}
+function lst(){const L=$('#list');if(!S.runs.length){L.innerHTML='<p class="note">Ingen runs endnu. En run tælles, når du kører mindst 25 højdemeter ned.</p>';return}
+ L.innerHTML=S.runs.map(r=>'<div class="card run" style="margin-bottom:10px"><div class="dot" style="background:var('+COL[(r.n-1)%4]+')"></div><div><b>Run '+r.n+'</b><br><small>'+(r.d/1000).toFixed(2)+' km · '+r.drop+' m ned · '+fmt(r.t1-r.t0)+'</small></div><div style="text-align:right"><b>'+Math.round(r.max)+'</b><br><small>topfart km/t</small></div></div>').reverse().join('')}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
+ document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i==b.dataset.t));draw();lst();hist();curve()});
+$('#go').onclick=()=>S.on?stop():start(true);
+let rc=0;$('#rst').onclick=e=>{if(!rc){rc=1;e.target.textContent='Tryk igen for at slette';setTimeout(()=>{rc=0;e.target.textContent='Nulstil'},3000)}else{rc=0;e.target.textContent='Nulstil';S.on&&(S.nosave=1,stop());reset()}};
+const HK='skitrack_hist';
+function gh(){try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return[]}}
+function sh(a){for(;;){try{localStorage.setItem(HK,JSON.stringify(a));return true}catch(e){if(a.length<=1)return false;a.pop()}}}
+function archive(){if(S.nosave){S.nosave=0;return false}const P=S.pts;if(P.length<2||(S.dist<100&&!S.runs.length))return false;
+ const q=[];let l=null;P.forEach((p,i)=>{if(!l||i==P.length-1||p.m!=l.m||(p.r||0)!=(l.r||0)||p.g||hav(l.la,l.lo,p.la,p.lo)>=8){const o={la:+p.la.toFixed(5),lo:+p.lo.toFixed(5),a:Math.round(p.a),s:Math.round(p.s),m:p.m};if(p.r)o.r=p.r;if(p.g)o.g=1;q.push(o);l=p}});
+ const a=gh();a.unshift({id:Date.now(),t0:P[0].t,t1:P[P.length-1].t,dist:S.dist,vert:S.vert,maxV:S.maxV,runs:S.runs,pts:q,tD:S.tD,tU:S.tU,tR:S.tR,dD:S.dD,sp:S.sp,demo:S.demo?1:0});S.demo=0;return sh(a)}
+const fd=t=>new Date(t).toLocaleDateString('da-DK',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),ft=t=>new Date(t).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'});
+const cards=a=>'<div class="grid">'+a.map(x=>'<div class="card"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join('')+'</div>';
+const rrow=r=>'<div class="card run" style="margin-bottom:10px"><div class="dot" style="background:var('+COL[(r.n-1)%4]+')"></div><div><b>Run '+r.n+'</b><br><small>'+(r.d/1000).toFixed(2)+' km · '+r.drop+' m ned · '+fmt(r.t1-r.t0)+'</small></div><div style="text-align:right"><b>'+Math.round(r.max)+'</b><br><small>topfart km/t</small></div></div>';
+function hist(){const el=$('#hist'),A=gh();HL=A[0]||null;
+ if(HID){const s=A.find(x=>x.id==HID);if(!s){HID=null;return hist()}
+  const av=s.runs.length?Math.round(s.runs.reduce((a,r)=>a+r.avg,0)/s.runs.length):0;
+  el.innerHTML='<button class="s" id="hb">← Tilbage</button><h2 style="margin:14px 0 2px">'+fd(s.t0)+(s.demo?' (demo)':'')+'</h2><p class="note" style="margin-top:0">'+ft(s.t0)+' – '+ft(s.t1)+'</p>'+
+   cards([['Runs',s.runs.length],['Topfart (km/t)',Math.round(s.maxV)],['Distance (km)',(s.dist/1000).toFixed(1)],['Højdemeter ned',Math.round(s.vert)],['Varighed',fmt(s.tD!=null?s.tD+s.tU+s.tR:s.t1-s.t0)],['Tid nedad ⛷️',s.tD!=null?fmt(s.tD):'–'],['Tid i lift 🚠',s.tU!=null?fmt(s.tU):'–'],['Gns. fart i run (km/t)',av]])+
+   '<button id="hm">Vis på kort</button>'+(s.runs.length?'<h3 style="margin:18px 0 8px">Runs</h3>'+s.runs.map(rrow).join(''):'')+'<div class="row"><button class="s" id="hd">Slet session</button></div>';
+  $('#hb').onclick=()=>{HID=null;hist()};
+  $('#hm').onclick=()=>{VIEW=s;const v=$('#vb');v.style.display='';v.innerHTML='Viser '+fd(s.t0)+'<button class="s" id="vx" style="margin-top:8px">Tilbage til live</button>';
+   $('#vx').onclick=()=>{VIEW=null;v.style.display='none';draw()};document.querySelector('nav button[data-t="1"]').click()};
+  let dc=0;$('#hd').onclick=e=>{if(!dc){dc=1;e.target.textContent='Tryk igen for at slette';setTimeout(()=>{dc=0;e.target.textContent='Slet session'},3000)}else{dc=0;sh(A.filter(x=>x.id!=s.id));HID=null;hist();ui(S.spd)}};return}
+ if(!A.length){el.innerHTML='<p class="note">Ingen gemte sessioner endnu. Når du trykker Stop tracking, gemmes turen her.</p>';return}
+ const T=A.reduce((o,s)=>({r:o.r+s.runs.length,v:o.v+s.vert,m:Math.max(o.m,s.maxV),d:o.d+s.dist}),{r:0,v:0,m:0,d:0});
+ el.innerHTML='<div class="card" style="margin-bottom:12px"><small>I alt · '+A.length+' sessioner</small><b>'+T.r+' runs · '+Math.round(T.v)+' m ned</b><br><small>Topfart '+Math.round(T.m)+' km/t · '+(T.d/1000).toFixed(1)+' km</small></div>'+
+  A.map(s=>'<div class="card run hi" data-id="'+s.id+'" style="margin-bottom:10px"><div><b>'+fd(s.t0)+(s.demo?' (demo)':'')+'</b><br><small>'+s.runs.length+' runs · '+Math.round(s.vert)+' m ned · '+(s.dist/1000).toFixed(1)+' km</small></div><div style="text-align:right"><b>'+Math.round(s.maxV)+'</b><br><small>topfart km/t</small></div><div style="color:var(--mu)">›</div></div>').join('');
+ el.querySelectorAll('.hi').forEach(d=>d.onclick=()=>{HID=+d.dataset.id;hist()})}
+function watch(){S.wid=navigator.geolocation.watchPosition(onPos,e=>{$('#st').textContent='GPS-fejl: '+e.message},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function pause(){if(!S.on)return;
+ if(!S.paused){S.paused=1;endRun();S.mode='rest';if(S.wid!=null){navigator.geolocation.clearWatch(S.wid);S.wid=null}$('#ps').textContent='Fortsæt'}
+ else{S.paused=0;S.gap=1;S.hist=[];S.sa=null;S.still=0;S.cur=null;if(!S.sim)watch();$('#ps').textContent='Pause'}
+ ui(0);save()}
+$('#ps').onclick=pause;
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+addEventListener('resize',()=>{draw();curve()});load();if(S.pts.length>1){archive();reset()}lst();hist();ui(0);
+</script></body></html>
